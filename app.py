@@ -14,9 +14,11 @@ import hashlib
 import easyocr
 import traceback
 import io
+import torch
 
 st.set_page_config(
-    page_title="RAG PDF Chatbot",
+    page_title="DocuMind",
+    page_icon="🧠",
     layout="wide"
 )
 
@@ -53,11 +55,39 @@ from audio_recorder_streamlit import audio_recorder
 load_dotenv()
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+@st.cache_resource
+def load_embedding_model():
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    print("Embedding device:", device)
+
+    return SentenceTransformer(
+        "all-MiniLM-L6-v2",
+        device=device
+    )
+
+embedding_model = load_embedding_model()
+
+print("ACTUAL EMBEDDING DEVICE:", embedding_model.device, flush=True)
 
 model = embedding_model
 
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+@st.cache_resource
+def load_reranker():
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    print("Reranker device:", device)
+
+    return CrossEncoder(
+        "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        device=device
+    )
+
+reranker = load_reranker()
+
+print("ACTUAL RERANKER DEVICE:", reranker.model.device, flush=True)
 
 def ensure_faiss_index(chat_data, current_chat):
 
@@ -263,7 +293,12 @@ def save_current_chat(current_chat, chat):
 
 @st.cache_resource
 def get_ocr_reader():
-    return easyocr.Reader(['en'], gpu=False)
+
+    use_gpu = torch.cuda.is_available()
+
+    print("EasyOCR GPU:", use_gpu)
+
+    return easyocr.Reader(['en'], gpu=use_gpu)
 
 reader = get_ocr_reader()
 
@@ -782,8 +817,11 @@ if (
 colA, colB = st.columns([10,2])
 
 with colA:
-    st.title("RAG PDF Chatbot")
-
+    st.markdown(
+        '<h1 style="text-align:center;">🧠 DocuMind</h1>'
+        '<p style="text-align:center; font-size:21px; font-weight:500;">Your Documents. Your Knowledge. One AI.</p>',
+        unsafe_allow_html=True
+    )
 with colB:
     if st.button("📤 Share", key="share_btn"):
 
@@ -810,8 +848,6 @@ with colB:
 
         st.success("Share link created!")
         st.code(share_link)
-
-st.caption(f"Research Thread: {st.session_state.current_chat}")
 
 if chat_data["pdf_name"] != "":
 
@@ -1111,8 +1147,6 @@ if (
 # ---------------- CHAT VARIABLES ----------------
 
 messages = chat_data["messages"]
-
-st.write("MESSAGES LENGTH:", len(messages))
 
 chunks = chat_data["chunks"]
 

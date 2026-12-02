@@ -14,3 +14,4 @@ easyocr
 opencv-python-headless
 audio-recorder-streamlit
 groq
+# DocuMind project dependencies

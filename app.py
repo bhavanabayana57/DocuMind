@@ -53,7 +53,13 @@ from pdf2image import convert_from_bytes
 from audio_recorder_streamlit import audio_recorder
 
 load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+api_key = os.getenv("GROQ_API_KEY")
+
+if not api_key and "GROQ_API_KEY" in st.secrets:
+    api_key = st.secrets["GROQ_API_KEY"]
+
+client = Groq(api_key=api_key)
 
 @st.cache_resource
 def load_embedding_model():
